@@ -1,7 +1,6 @@
 [Unit]
 Description=bgm-server panel (LCD display and controls)
-After=mpd.service
-Wants=mpd.service
+# mpd（共有フォルダモード）は、操作パネルがモードに合わせて起動・停止する
 
 [Service]
 ExecStart=/usr/bin/python3 %h/bgm-server/panel/panel.py

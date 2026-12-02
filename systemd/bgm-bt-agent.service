@@ -1,0 +1,13 @@
+[Unit]
+Description=bgm-server Bluetooth pairing agent
+# ペアリングを PIN なしで承認する。ペアリングを受け付けるのは、操作パネルでボタン1 を長押ししたあとの 60 秒だけ
+After=bluetooth.service
+Requires=bluetooth.service
+
+[Service]
+ExecStart=/usr/bin/bt-agent -c NoInputNoOutput
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
