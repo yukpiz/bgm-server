@@ -1,0 +1,11 @@
+[Unit]
+Description=bgm-server panel (LCD display and controls)
+# mpd（共有フォルダモード）は、操作パネルがモードに合わせて起動・停止する
+
+[Service]
+ExecStart=/usr/bin/python3 %h/bgm-server/panel/panel.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
