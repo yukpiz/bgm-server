@@ -25,9 +25,11 @@ sudo install -d -m 755 /etc/systemd/system/bluealsa.service.d /etc/systemd/syste
 sudo install -m 644 systemd/bluealsa.override.conf /etc/systemd/system/bluealsa.service.d/bgm-server.conf
 sudo install -m 644 systemd/bluealsa-aplay.override.conf /etc/systemd/system/bluealsa-aplay.service.d/bgm-server.conf
 sudo install -m 644 systemd/bgm-bt-agent.service /etc/systemd/system/
+# MAX98357A のクロックを止めないよう、無音を流し続けるサービス（config/asound-bgm.conf の bgm_dmix を使う）
+sudo install -m 644 systemd/bgm-silence.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable bluealsa.service bluealsa-aplay.service bgm-bt-agent.service
-sudo systemctl restart bluealsa.service bluealsa-aplay.service bgm-bt-agent.service
+sudo systemctl enable bgm-silence.service bluealsa.service bluealsa-aplay.service bgm-bt-agent.service
+sudo systemctl restart bgm-silence.service bluealsa.service bluealsa-aplay.service bgm-bt-agent.service
 
 # mpd はシステム全体のサービスではなく、このユーザーのサービスとして動かす
 sudo systemctl disable --now mpd.service mpd.socket 2>/dev/null || true
