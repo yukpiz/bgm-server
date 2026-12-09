@@ -13,7 +13,8 @@ from common import step_volume, to_ascii
 
 MPD_HOST = "localhost"
 MPD_PORT = 6600
-RESCAN_SEC = 300        # 音楽フォルダを読み直す間隔（秒）
+RESCAN_SEC = 300        # 音楽フォルダを読み直す間隔（秒）。再生中は読み直さない
+RECOVER_SEC = 10        # 出力エラーで止まったときに再生し直す最短の間隔（秒）
 STATE_FILE = os.path.expanduser("~/.local/state/bgm-server/playlist")
 VOLUME_STEP = 5         # つまみ 1 クリックで変わる音量
 
@@ -67,6 +68,7 @@ class MpdPlayer:
         self.client = None
         self.playlist = load_saved_playlist()
         self.next_rescan = time.monotonic() + RESCAN_SEC
+        self.next_recover = 0.0
 
     def start(self):
         # ペアリング済みのスマホが Bluetooth でつながって、音の出口を取り合わないように電源を切る
@@ -141,6 +143,8 @@ class MpdPlayer:
             self.show_overlay("VOLUME %9d" % vol)
         elif event == "toggle":
             if status.get("state") == "play":
+                # 前のエラーが残っていると、自分で止めたのに再生し直されてしまうので消しておく
+                c.clearerror()
                 c.pause(1)
             else:
                 c.play()
@@ -161,10 +165,19 @@ class MpdPlayer:
     def _poll(self):
         c = self.client
         status = c.status()
-        if time.monotonic() >= self.next_rescan:
-            # ネットワーク越しの音楽フォルダは自動更新が効かないため、定期的に読み直す
+        now = time.monotonic()
+        if status.get("state") == "pause" and "error" in status and now >= self.next_recover:
+            # 曲の読み込みが間に合わず音の出口が切れると、mpd は一時停止したままになるので再生し直す
+            print("mpd error, resuming:", status["error"], file=sys.stderr, flush=True)
+            c.clearerror()
+            c.play()
+            self.next_recover = now + RECOVER_SEC
+            status = c.status()
+        if now >= self.next_rescan and status.get("state") != "play":
+            # ネットワーク越しの音楽フォルダは自動更新が効かないため、定期的に読み直す。
+            # 再生中に読み直すと、再生中の曲の読み込みが詰まって止まることがあるので、止まっているときだけ行う
             c.update()
-            self.next_rescan = time.monotonic() + RESCAN_SEC
+            self.next_rescan = now + RESCAN_SEC
         if "updating_db" not in status and self.ensure_queue(status):
             status = c.status()
         song = c.currentsong()
