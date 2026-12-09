@@ -15,7 +15,7 @@ Raspberry Pi Zero W で BGM を流し続けるための音楽再生サーバー�
 | 再生（共有フォルダモード） | mpd（ユーザーサービスとして起動）。プレイリスト単位でリピート再生 |
 | 再生（Bluetooth モード） | bluez-alsa（A2DP シンク）。曲名の取得と再生の操作は BlueZ の AVRCP を使用 |
 | 曲の保存場所 | Windows の共有フォルダ（読み取り専用で `/mnt/bgm-music` にマウント） |
-| 音声出力 | 現在は GPIO18 の PWM と 2SC3355 の簡易アンプ（モノラル）。今後 MAX98357A（I2S）に置き換える予定 |
+| 音声出力 | MAX98357A（I2S 接続の D 級アンプ、モノラル） |
 | 表示 | 16 文字×2 行のキャラクター LCD（Sunlike SC1602BBWB、3.3V 品、4 ビット接続） |
 | 操作 | ロータリーエンコーダー（EC12）1 個、タクトスイッチ 3 個 |
 
@@ -46,7 +46,21 @@ Raspberry Pi Zero W で BGM を流し続けるための音楽再生サーバー�
 | ボタン2（前の曲、左） | GPIO26（37） |
 | ボタン3（次の曲、右） | GPIO12（32） |
 
-MAX98357A（I2S）への置き換えで使用する GPIO18・19・21 は避けています。
+## アンプの配線
+
+| MAX98357A | 接続先 |
+|---|---|
+| Vin | 5V |
+| GND | GND |
+| SD | 5V |
+| GAIN | 接続しない（9dB） |
+| DIN | GPIO21（40） |
+| BCLK | GPIO18（12） |
+| LRC | GPIO19（35） |
+
+スピーカーは MAX98357A の ＋・− 端子に接続します。− は GND ではないため、GND に接続しないでください。
+
+SD は必ず 5V に接続してください。SD を決める抵抗が入っていないモジュールでは、接続しないと音が出ているときだけ「ジジジ」というノイズが出ます。5V に接続すると左チャンネルだけを鳴らすモードになるため、左右を混ぜた音を出しています（`config/asound-bgm.conf`）。
 
 SC1602 は一般的なキャラクター LCD と 1 番・2 番ピン（VDD・VSS）の並びが逆です。また 3.3V 品のため、VDD に 5V を接続しないでください。
 
@@ -88,7 +102,19 @@ PC から次を実行すると、ファイルを Raspberry Pi に送ってセッ
 ./scripts/deploy.sh
 ```
 
-セットアップでは、mpd・mpc・bluez-alsa などのインストール、操作パネルのユーザーサービス登録、Bluetooth まわりのサービス（bluealsa・bluealsa-aplay・bgm-bt-agent）の設定、起動時の自動起動の設定を行います。モードの設定ファイルがなければ、共有フォルダモードで作成します。電源を入れると、前回のモードで起動し、共有フォルダモードでは前回止めたときの状態から再生を再開します。
+セットアップでは、mpd・mpc・bluez-alsa などのインストール、操作パネルのユーザーサービス登録、Bluetooth まわりのサービス（bluealsa・bluealsa-aplay・bgm-bt-agent）の設定、アンプの「プチッ」という音を防ぐために無音を流し続けるサービス（bgm-silence）の設定、起動時の自動起動の設定を行います。モードの設定ファイルがなければ、共有フォルダモードで作成します。電源を入れると、前回のモードで起動し、共有フォルダモードでは前回止めたときの状態から再生を再開します。
+
+MAX98357A を使うため、初回のみ Raspberry Pi の `/boot/firmware/config.txt` を次のように変更し、再起動します。`no-sdmode` を付けると、SD の制御に GPIO4 を使いません。
+
+```
+# dtparam=audio=on を次のように変更する
+dtparam=audio=off
+# 次の行を追加する
+dtoverlay=max98357a,no-sdmode
+# PWM で音を出すための dtoverlay=audremap があれば削除する
+```
+
+再起動後、`aplay -l` に `MAX98357A` が表示されれば設定できています。
 
 共有フォルダは、初回のみ次のコマンドで設定します。共有フォルダの場所、Windows のユーザー名とパスワードを入力すると、Raspberry Pi の `/etc/bgm-server` にのみ保存され、リポジトリには含まれません。
 
@@ -143,8 +169,8 @@ ssh -t bgm-server bash ~/bgm-server/scripts/set-mode.sh share      # 共有フ�
 
 ペアリングの承認は `bgm-bt-agent` サービス（bluez-tools の bt-agent）が PIN なしで行います。ペアリングを受け付けるのはボタン1 を長押ししたあとの 60 秒だけで、それ以外の時間は、ペアリング済みのスマートフォンしかつながりません。
 
-簡易アンプは右チャンネルだけにつながっているため、Bluetooth で届いた音は左右を混ぜて出しています（`config/asound-bgm.conf`）。
+Bluetooth で届いた音も、共有フォルダモードと同じく左右を混ぜて出しています（`config/asound-bgm.conf`）。
 
 ## 今後の予定
 
-- MAX98357A（I2S）への置き換え
+- FM ラジオモードの追加

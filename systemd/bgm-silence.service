@@ -1,0 +1,12 @@
+[Unit]
+Description=bgm-server silence keeper for MAX98357A
+# 無音を流し続けて I2S のクロックを止めないようにする。止まるとアンプが再起動し、スピーカーから「プチッ」と鳴る
+After=sound.target
+
+[Service]
+ExecStart=/usr/bin/aplay -q -D bgm_dmix -t raw -f S16_LE -r 44100 -c 2 /dev/zero
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
