@@ -18,6 +18,11 @@ if [ ! -f /etc/bgm-server/bgm.conf ]; then
     | sudo tee /etc/bgm-server/bgm.conf >/dev/null
 fi
 
+# Wi-Fi の省電力を切る。有効のままだと通信がときどき止まり、共有フォルダの曲が読み込めずに再生が止まる
+sudo install -m 644 config/networkmanager-wifi-powersave.conf /etc/NetworkManager/conf.d/60-bgm-server-wifi-powersave.conf
+sudo systemctl reload NetworkManager || true
+sudo iwconfig wlan0 power off 2>/dev/null || true
+
 # Bluetooth モードの準備。bluealsa は音を受け取る役だけにし、左右を混ぜた出口から鳴らす
 sudo rfkill unblock bluetooth || true
 sudo install -m 644 config/asound-bgm.conf /etc/alsa/conf.d/60-bgm-server.conf
